@@ -4,14 +4,150 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Failing Small</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap" rel="stylesheet">
 <style>
-html,body{margin:0;height:100%;background:#000}
-body{display:grid;place-items:center}
-video{max-width:45vw;max-height:45vh;pointer-events:none}
-@media (max-width:700px){video{max-width:90vw;max-height:60vh}}
+  :root {
+    --bg: #000;
+    --ink: #e9e6df;
+    --fade: 0.7s;               /* crossfade between word and video */
+    --gap: clamp(10px, 1.6vw, 24px);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; height: 100%; background: var(--bg); }
+
+  body {
+    display: grid;
+    place-items: center;
+    color: var(--ink);
+  }
+
+  .pair {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap);
+  }
+
+  /* Each slot is the word and its video in one shared position.
+     --r is the video's width / height; the script sets it once a video loads. */
+  .slot {
+    --r: 1.7778;
+    position: relative;
+    aspect-ratio: var(--r);
+    width: min(45vw, calc(45vh * var(--r)));
+    container-type: inline-size;
+    appearance: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    color: inherit;
+    font: inherit;
+    cursor: default;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .slot:focus-visible { outline: 1px solid var(--ink); outline-offset: 6px; }
+
+  .slot video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    opacity: 0;
+    transition: opacity var(--fade) ease;
+    pointer-events: none;
+  }
+
+  .word {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+    font-size: clamp(1.5rem, 15cqw, 5rem);
+    line-height: 1;
+    letter-spacing: 0.01em;
+    transition: opacity var(--fade) ease;
+  }
+
+  .slot.on video { opacity: 1; }
+  .slot.on .word { opacity: 0; }
+
+  /* Narrow screens: stack the two slots */
+  @media (max-width: 700px) {
+    .pair { flex-direction: column; }
+    .slot { width: min(90vw, calc(32vh * var(--r))); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root { --fade: 0.01s; }
+  }
 </style>
 </head>
 <body>
-<video autoplay muted loop playsinline disablepictureinpicture src="failing-small.mp4"></video>
+
+<main class="pair">
+  <button class="slot" type="button" aria-label="dataset">
+    <video src="dataset.mp4" muted loop playsinline disablepictureinpicture preload="auto"></video>
+    <span class="word">dataset</span>
+  </button>
+
+  <button class="slot" type="button" aria-label="output">
+    <video src="output.mp4" muted loop playsinline disablepictureinpicture preload="auto"></video>
+    <span class="word">output</span>
+  </button>
+</main>
+
+<script>
+(() => {
+  const FADE_MS = 700; // keep in step with --fade in the CSS
+
+  document.querySelectorAll('.slot').forEach(slot => {
+    const video = slot.querySelector('video');
+    let stopTimer;
+
+    // Match the slot's shape to the video once it is known
+    video.addEventListener('loadedmetadata', () => {
+      if (video.videoWidth && video.videoHeight) {
+        slot.style.setProperty('--r', video.videoWidth / video.videoHeight);
+      }
+    });
+
+    function on() {
+      clearTimeout(stopTimer);
+      slot.classList.add('on');
+      const p = video.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+
+    function off() {
+      slot.classList.remove('on');
+      stopTimer = setTimeout(() => {
+        if (!slot.classList.contains('on')) video.pause();
+      }, FADE_MS);
+    }
+
+    // Mouse and pen: plays and loops for as long as the pointer is over it
+    slot.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') on(); });
+    slot.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') off(); });
+
+    // Touch: tap to start, tap again to stop
+    slot.addEventListener('pointerup', e => {
+      if (e.pointerType === 'touch') slot.classList.contains('on') ? off() : on();
+    });
+
+    // Keyboard focus behaves like hover
+    slot.addEventListener('focus', () => { if (slot.matches(':focus-visible')) on(); });
+    slot.addEventListener('blur', off);
+  });
+})();
+</script>
+
 </body>
 </html>
