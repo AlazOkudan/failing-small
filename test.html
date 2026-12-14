@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video test</title>
+<style>
+  body { background:#000; color:#e9e6df; font:15px/1.5 system-ui, sans-serif; margin:0; padding:24px; }
+  h1 { font-size:18px; font-weight:600; margin:0 0 16px; }
+  .item { margin:0 0 28px; max-width:560px; }
+  .name { font-weight:600; }
+  .status { margin:4px 0 8px; white-space:pre-wrap; }
+  .ok { color:#8fd18f; }
+  .bad { color:#ff8f8f; }
+  video { width:100%; background:#222; display:block; }
+</style>
+</head>
+<body>
+<h1>Video test (put this file next to index.html and open /test.html)</h1>
+
+<script>
+const files = ['failing-small.mp4', 'dataset.mp4', 'output.mp4'];
+const codes = {
+  1: 'loading was aborted',
+  2: 'network error while loading',
+  3: 'the file was found but the browser cannot decode it (codec problem, re-encode to H.264)',
+  4: 'file not found, or the format is not supported'
+};
+
+files.forEach(name => {
+  const wrap = document.createElement('div');
+  wrap.className = 'item';
+  wrap.innerHTML = '<div class="name"></div><div class="status">checking...</div>';
+  wrap.querySelector('.name').textContent = name;
+  const status = wrap.querySelector('.status');
+
+  const v = document.createElement('video');
+  v.controls = true; v.muted = true; v.playsInline = true; v.preload = 'auto';
+  v.src = name;
+  wrap.appendChild(v);
+  document.body.appendChild(wrap);
+
+  const say = (text, cls) => { status.textContent = text; status.className = 'status ' + cls; };
+
+  // 1. Does the server have the file?
+  fetch(name, { method: 'HEAD' })
+    .then(r => {
+      if (!r.ok) say('HTTP ' + r.status + ': the file is not at this address. Check the exact filename and folder in your repo.', 'bad');
+      else status.dataset.http = 'HTTP ' + r.status + ', ' + (r.headers.get('content-type') || 'unknown type') + ', ' + (r.headers.get('content-length') || '?') + ' bytes';
+    })
+    .catch(() => {});
+
+  // 2. Can the browser decode it?
+  v.addEventListener('loadedmetadata', () => {
+    say('Loaded. ' + v.videoWidth + 'x' + v.videoHeight + ', ' + v.duration.toFixed(1) + 's. ' + (status.dataset.http || ''), 'ok');
+  });
+  v.addEventListener('error', () => {
+    say('Failed: ' + (codes[v.error && v.error.code] || 'unknown error') + (status.dataset.http ? '\n' + status.dataset.http : ''), 'bad');
+  });
+});
+</script>
+</body>
+</html>
