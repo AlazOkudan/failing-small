@@ -79,6 +79,10 @@
   .slot.on video { opacity: 1; }
   .slot.on .word { opacity: 0; }
 
+  /* If a video file is missing or cannot be decoded, keep the word visible */
+  .slot.broken.on .word { opacity: 1; }
+  .slot.broken video { display: none; }
+
   /* Narrow screens: stack the two slots */
   @media (max-width: 700px) {
     .pair { flex-direction: column; }
@@ -117,6 +121,12 @@
       if (video.videoWidth && video.videoHeight) {
         slot.style.setProperty('--r', video.videoWidth / video.videoHeight);
       }
+    });
+
+    video.addEventListener('error', () => {
+      slot.classList.add('broken');
+      const codes = { 1: 'aborted', 2: 'network error', 3: 'cannot decode (codec)', 4: 'file not found or unsupported format' };
+      console.warn('Video failed:', video.getAttribute('src'), codes[video.error && video.error.code] || '');
     });
 
     function on() {
